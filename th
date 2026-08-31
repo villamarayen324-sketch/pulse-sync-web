@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PulseSync - ESP32 Live Telemetry</title>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- Firebase SDK -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #0b1329; color: #ffffff; padding: 20px; }
+    .container { max-width: 950px; margin: 0 auto; }
+    header { text-align: center; margin-bottom: 25px; }
+    header h1 { font-size: 2.2rem; color: #38bdf8; margin-bottom: 5px; }
+    header p { color: #94a3b8; font-size: 1rem; }
+    
+    .cards-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 25px; }
+    .card { background: #1e293b; border-radius: 12px; padding: 20px; text-align: center; border: 1px solid #334155; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .card h3 { font-size: 0.85rem; color: #94a3b8; text-transform: uppercase; margin-bottom: 10px; letter-spacing: 1px; }
+    .card .value { font-size: 2.4rem; font-weight: bold; color: #38bdf8; }
+    .card .status { color: #4ade80; font-size: 1.2rem; font-weight: bold; }
+
+    .chart-box { background: #1e293b; border-radius: 12px; padding: 20px; border: 1px solid #334155; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+    .footer { text-align: center; margin-top: 20px; color: #64748b; font-size: 0.85rem; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <h1>⚡ PulseSync Monitor</h1>
+      <p>Live ESP32 Cloud Telemetry Dashboard</p>
+    </header>
+
+    <div class="cards-grid">
+      <div class="card">
+        <h3>Temperature</h3>
+        <div class="value"><span id="temp">--</span> <span style="font-size: 1.2rem;">°C</span></div>
+      </div>
+      <div class="card">
+        <h3>Humidity</h3>
+        <div class="value"><span id="hum">--</span> <span style="font-size: 1.2rem;">%</span></div>
+      </div>
+      <div class="card">
+        <h3>Sensor Value</h3>
+        <div class="value"><span id="sensor">--</span></div>
+      </div>
+      <div class="card">
+        <h3>System Status</h3>
+        <div class="status" id="status">Connecting...</div>
+      </div>
+    </div>
+
+    <div class="chart-box">
+      <canvas id="telemetryChart" height="110"></canvas>
+    </div>
+
+    <div class="footer">
+      PulseSync ESP32 Real-Time Monitoring &bull; Capstone Project
+    </div>
+  </div>
+
+  <script>
+    // 1. Firebase Config for pulse-sync-58b25
+    const firebaseConfig = {
+      apiKey: "dC4QDwcWkzFfoiNIbEfi8HypAylCM0ITwpJ2dwOq", // <--- Paste your Web API Key here
+      databaseURL: "https://pulse-sync-58b25-default-rtdb.firebaseio.com"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // 2. Setup Chart.js Line Chart
+    const ctx = document.getElementById('telemetryChart').getContext('2d');
+    const chart = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: 'Live Temperature (°C)',
+          data: [],
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.15)',
+          tension: 0.35,
+          fill: true
+        }]
+      },
+      options: {
+        responsive: true,
+        scales: {
+          x: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } },
+          y: { ticks: { color: '#94a3b8' }, grid: { color: '#334155' } }
+        },
+        plugins: { legend: { labels: { color: '#ffffff' } } }
+      }
+    });
+
+    // 3. Real-Time Listener: Updates without page refresh
+    db.ref('/monitoring').on('value', (snapshot) => {
+      const data = snapshot.val();
+      if (!data) return;
+
+      // Update text values
+      document.getElementById('temp').innerText = data.temperature;
+      document.getElementById('hum').innerText = data.humidity;
+      document.getElementById('sensor').innerText = data.sensorValue;
+      document.getElementById('status').innerText = data.status || "Active / Online";
+
+      // Update graph (keeps last 10 points)
+      const now = new Date().toLocaleTimeString();
+      if (chart.data.labels.length >= 10) {
+        chart.data.labels.shift();
+        chart.data.datasets[0].data.shift();
+      }
+      chart.data.labels.push(now);
+      chart.data.datasets[0].data.push(data.temperature);
+      chart.update();
+    });
+  </script>
+</body>
+</html>
